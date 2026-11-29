@@ -1,0 +1,94 @@
+name: capitolebobkings
+services:
+
+  # Recibe OTLP de la API y el Worker y reparte: logs y trazas a Seq, trazas a Zipkin,
+  # métricas expuestas para Prometheus.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    container_name: collector
+    hostname: collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./collector-config-local.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "9412:9412"   # Zipkin receiver
+      - "6666:6666"   # Métricas en formato Prometheus
+      - "13133:13133" # health_check
+    depends_on:
+      - seq
+      - zipkin
+
+  # http://localhost:9411/
+  zipkin:
+    image: openzipkin/zipkin:3.6
+    container_name: zipkin
+    restart: unless-stopped
+    ports:
+      - "9411:9411"
+
+  postgres:
+    image: postgres:17.12-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: store
+      POSTGRES_DB: store
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (letters and digits only)}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d store"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # http://localhost:15672/
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: bookings
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD (letters and digits only)}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # http://localhost:5341/
+  seq:
+    image: datalust/seq:2026.1
+    container_name: seq
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      # Solo para desarrollo local: sin login en la UI.
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "5341:80"
+    volumes:
+      - seq-data:/data
+
+volumes:
+  postgres-data:
+    driver: local
+  rabbitmq-data:
+    driver: local
+  seq-data:
+    driver: local
+
+networks:
+  default:
+    name: apps-usig-otel
