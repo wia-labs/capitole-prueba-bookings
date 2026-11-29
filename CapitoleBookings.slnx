@@ -14,5 +14,6 @@
   <Project Path="src/Bookings.Notifications.Worker/Bookings.Notifications.Worker.csproj" Id="42514d78-c379-40bd-879f-3979637e7f03" />
   <Project Path="tests/Bookings.Api.IntegrationTests/Bookings.Api.IntegrationTests.csproj" Id="6514ffd8-62bc-49c6-a5f0-a3d4548103cf" />
   <Project Path="tests/Bookings.Application.Tests/Bookings.Application.Tests.csproj" Id="76748301-430e-42a2-a184-36b16403269c" />
+  <Project Path="tests/Bookings.Architecture.Tests/Bookings.Architecture.Tests.csproj" />
   <Project Path="tests/Bookings.Domain.Tests/Bookings.Domain.Tests.csproj" Id="1e515324-b77d-4ea7-ba43-dfe0a9d0f816" />
 </Solution>
