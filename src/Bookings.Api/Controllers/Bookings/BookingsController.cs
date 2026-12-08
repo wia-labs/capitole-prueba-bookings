@@ -1,5 +1,6 @@
 ﻿using Bookings.Application;
 using Bookings.Application.CreateBooking;
+using Bookings.Application.GetBookingById;
 using Bookings.Application.GetBookings;
 using Bookings.Application.Abstractions.Messaging;
 using Microsoft.AspNetCore.Mvc;
@@ -59,6 +60,30 @@ public sealed class BookingsController(ISender sender) : ControllerBase
         if (resultado.IsFailure)
         {
             return BadRequest(resultado.Error);
+        }
+
+        return Ok(resultado.Value);
+    }
+
+    /// <summary>Devuelve el detalle de una reserva.</summary>
+    /// <param name="id">Identificador de la reserva.</param>
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType<BookingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        var resultado = await sender.Send(new GetBookingByIdQuery(id), cancellationToken);
+        if (resultado.IsFailure)
+        {
+            return resultado.Error.Code == BookingErrors.NotFoundCode
+                ? NotFound(new ProblemDetails
+                {
+                    Status = StatusCodes.Status404NotFound,
+                    Title = "Reserva no encontrada",
+                    Detail = resultado.Error.Name,
+                    Extensions = { ["code"] = resultado.Error.Code },
+                })
+                : BadRequest(resultado.Error);
         }
 
         return Ok(resultado.Value);

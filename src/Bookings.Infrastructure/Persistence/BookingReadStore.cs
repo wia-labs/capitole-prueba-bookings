@@ -9,6 +9,24 @@ namespace Bookings.Infrastructure.Persistence;
 
 internal sealed class BookingReadStore(BookingsDbContext context) : IBookingReadStore
 {
+    public async Task<BookingDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var bookingId = new BookingId(id);
+
+        return await context.Bookings
+            .AsNoTracking()
+            .Where(b => b.Id == bookingId)
+            .Select(b => new BookingDto(
+                b.Id.Value,
+                b.ResourceId.Value,
+                new CustomerDto(b.Customer.Name, b.Customer.Email.Value),
+                b.Period.Start,
+                b.Period.End,
+                b.Status.ToString(),
+                b.CreatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<PagedResult<BookingDto>> SearchAsync(
         Specification<Booking> filter,
         BookingSort sort,
