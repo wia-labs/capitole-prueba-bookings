@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddDbContext<BookingsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<BookingsDbContext>());
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IBookingReadStore, BookingReadStore>();
         services.AddScoped<IDateTimeOffsetProvider, DateTimeOffsetProvider>();
 
         services.AddHealthChecks().AddDbContextCheck<BookingsDbContext>("database");

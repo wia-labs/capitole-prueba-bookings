@@ -1,6 +1,4 @@
-﻿using Bookings.Application.Abstractions;
-using Bookings.Application.Abstractions.BaseComandQuery;
-using Bookings.Application.Exceptions;
+﻿using Bookings.Application.Exceptions;
 using FluentValidation;
 using Bookings.Application.Abstractions.Messaging;
 
@@ -8,7 +6,7 @@ namespace Bookings.Application.Behaviors;
 
 public class ValidationBehavior<TRequest, TResponse>
 : IPipelineBehavior<TRequest, TResponse>
-where TRequest : IBaseCommand
+where TRequest : notnull
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
 

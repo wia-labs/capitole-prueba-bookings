@@ -1,5 +1,6 @@
 ﻿using Bookings.Application;
 using Bookings.Application.CreateBooking;
+using Bookings.Application.GetBookings;
 using Bookings.Application.Abstractions.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,5 +32,35 @@ public sealed class BookingsController(ISender sender) : ControllerBase
         }
 
         return Created($"/api/bookings/{resultado.Value}", resultado.Value);
+    }
+
+    /// <summary>Lista reservas con filtros por recurso y rango de fechas, paginación y ordenación en servidor.</summary>
+    /// <param name="resourceId">Identificador del recurso.</param>
+    /// <param name="from">Inicio del rango (ISO 8601): solo reservas que terminan después.</param>
+    /// <param name="to">Fin del rango (ISO 8601): solo reservas que empiezan antes.</param>
+    /// <param name="page">Número de página, desde 1.</param>
+    /// <param name="pageSize">Elementos por página (1-100).</param>
+    /// <param name="sort">Campo de orden: start, end, createdAt, resourceId o status. Prefijo '-' para descendente.</param>
+    [HttpGet]
+    [ProducesResponseType<PagedResult<BookingDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<IActionResult> GetAll(
+        string? resourceId,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        CancellationToken cancellationToken,
+        int page = GetBookingsQuery.DefaultPage,
+        int pageSize = GetBookingsQuery.DefaultPageSize,
+        string? sort = null)
+    {
+        var resultado = await sender.Send(
+            new GetBookingsQuery(resourceId, from, to, page, pageSize, sort),
+            cancellationToken);
+        if (resultado.IsFailure)
+        {
+            return BadRequest(resultado.Error);
+        }
+
+        return Ok(resultado.Value);
     }
 }
