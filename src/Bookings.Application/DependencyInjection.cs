@@ -1,6 +1,6 @@
 using Bookings.Application.Behaviors;
 using FluentValidation;
-using MediatR;
+using Bookings.Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bookings.Application;
@@ -11,13 +11,11 @@ public static class DependencyInjection
     {
         var assembly = typeof(DependencyInjection).Assembly;
 
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(assembly);
-            // El orden define el pipeline: logging envuelve a la validación.
-            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
-        });
+        services.AddMessaging(assembly);
+        // El orden define el pipeline: logging > validación > transacción (commit) > handler.
+        services.AddPipelineBehavior(typeof(LoggingBehavior<,>));
+        services.AddPipelineBehavior(typeof(ValidationBehavior<,>));
+        services.AddPipelineBehavior(typeof(TransactionBehavior<,>));
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
         return services;

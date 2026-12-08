@@ -1,13 +1,12 @@
 using Bookings.Application.CreateBooking;
 using FluentValidation.TestHelper;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Bookings.Application.Tests;
 
 public class CreateBookingCommandValidatorTests
 {
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 8, 0, 0, TimeSpan.Zero);
-    private readonly CreateBookingCommandValidator _validator = new(new FakeTimeProvider(Now));
+    private readonly CreateBookingCommandValidator _validator = new(new FakeClock(Now));
 
     private static CreateBookingCommand Valid() =>
         new("Room-A", "Ana", "ana@example.com", Now.AddHours(2), Now.AddHours(3));

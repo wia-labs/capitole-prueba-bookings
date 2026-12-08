@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Bookings.Api.Correlation;
+namespace Bookings.Api.Middleware;
 
 public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<CorrelationIdMiddleware> logger)
 {

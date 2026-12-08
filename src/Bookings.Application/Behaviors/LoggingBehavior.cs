@@ -1,5 +1,5 @@
-using System.Diagnostics;
-using MediatR;
+﻿using System.Diagnostics;
+using Bookings.Application.Abstractions.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace Bookings.Application.Behaviors;

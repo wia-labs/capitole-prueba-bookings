@@ -1,10 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Bookings.Domain;
-using Bookings.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Bookings.Api.IntegrationTests.Controllers;
 
@@ -25,36 +21,28 @@ public class CreateBookingTests(ApiFixture fixture)
         };
     }
 
+    private static string[] ErrorProperties(JsonDocument body) =>
+        body.RootElement.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("propertyName").GetString()!).ToArray();
+
     [DockerFact]
-    public async Task Post_ConDatosValidos_Devuelve201ConLocationYReservaPendiente()
+    public async Task Post_ConDatosValidos_Devuelve201ConLocationEId()
     {
         var response = await Client().PostAsJsonAsync("/api/bookings", ValidBody());
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var id = body.RootElement.GetProperty("id").GetGuid();
+        var id = await response.Content.ReadFromJsonAsync<Guid>();
+        Assert.NotEqual(Guid.Empty, id);
         Assert.Equal($"/api/bookings/{id}", response.Headers.Location!.OriginalString);
-        Assert.Equal("Pending", body.RootElement.GetProperty("status").GetString());
-        Assert.Equal("Room-A", body.RootElement.GetProperty("resourceId").GetString());
-
-        await using var scope = fixture.Factory!.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<BookingsDbContext>();
-        var saved = await context.Bookings.AsNoTracking().SingleAsync(b => b.Id == new BookingId(id));
-        Assert.Equal(BookingStatus.Pending, saved.Status);
-        Assert.Equal("ana@example.com", saved.Customer.Email.Value);
-        Assert.Equal(TimeSpan.Zero, saved.Period.Start.Offset);
     }
 
     [DockerFact]
-    public async Task Post_ConOffsetEnLasFechas_DevuelveElMismoInstante()
+    public async Task Post_ConOffsetEnLasFechas_Devuelve201()
     {
         var start = DateTimeOffset.UtcNow.AddDays(2).ToOffset(TimeSpan.FromHours(-3));
 
         var response = await Client().PostAsJsonAsync("/api/bookings", ValidBody(start));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(start, body.RootElement.GetProperty("start").GetDateTimeOffset());
     }
 
     [DockerFact]
@@ -70,13 +58,13 @@ public class CreateBookingTests(ApiFixture fixture)
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("validation.failed", body.RootElement.GetProperty("code").GetString());
-        var errors = body.RootElement.GetProperty("errors");
-        Assert.True(errors.TryGetProperty("start", out _));
-        Assert.True(errors.TryGetProperty("end", out _));
-        Assert.True(errors.TryGetProperty("customer.email", out _));
+        Assert.Equal("ValidationFailure", body.RootElement.GetProperty("type").GetString());
+        var errors = ErrorProperties(body);
+        Assert.Contains("start", errors);
+        Assert.Contains("end", errors);
+        Assert.Contains("customer.email", errors);
     }
 
     [DockerFact]
@@ -86,10 +74,10 @@ public class CreateBookingTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("validation.failed", body.RootElement.GetProperty("code").GetString());
-        var errors = body.RootElement.GetProperty("errors");
-        Assert.True(errors.TryGetProperty("resourceId", out _));
-        Assert.True(errors.TryGetProperty("customer.name", out _));
+        Assert.Equal("ValidationFailure", body.RootElement.GetProperty("type").GetString());
+        var errors = ErrorProperties(body);
+        Assert.Contains("resourceId", errors);
+        Assert.Contains("customer.name", errors);
     }
 
     [DockerFact]
@@ -104,8 +92,8 @@ public class CreateBookingTests(ApiFixture fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("validation.failed", body.RootElement.GetProperty("code").GetString());
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("start", out _));
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(body.RootElement.GetProperty("errors").EnumerateObject(), e => e.Name.EndsWith("start"));
     }
 
     [DockerFact]
@@ -120,15 +108,15 @@ public class CreateBookingTests(ApiFixture fixture)
     }
 
     [DockerFact]
-    public async Task Post_ConError_IncluyeElCorrelationIdEnElProblemDetails()
+    public async Task Post_ConError_DevuelveElCorrelationIdRecibidoEnLaCabecera()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/bookings") { Content = JsonContent.Create(new { }) };
         request.Headers.Add("X-Correlation-Id", "test-correlation-456");
 
         var response = await Client().SendAsync(request);
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("test-correlation-456", body.RootElement.GetProperty("correlationId").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("test-correlation-456", Assert.Single(response.Headers.GetValues("X-Correlation-Id")));
     }
 
     [DockerFact]

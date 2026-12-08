@@ -1,23 +1,28 @@
+﻿using Ardalis.GuardClauses;
 using Bookings.Application.Abstractions;
+using Bookings.Application.Abstractions.BaseComandQuery;
+using Bookings.Application.Abstractions.Clock;
 using Bookings.Domain;
-using MediatR;
+
+
+using Bookings.Application.Abstractions.Messaging;
 
 namespace Bookings.Application.CreateBooking;
 
-public sealed class CreateBookingHandler(IBookingRepository bookings, IUnitOfWork unitOfWork, TimeProvider clock)
-    : IRequestHandler<CreateBookingCommand, BookingDto>
+internal sealed class CreateBookingHandler(IBookingRepository _bookings, IDateTimeOffsetProvider _clock)
+    : ICommandHandler<CreateBookingCommand, Guid>
 {
-    public async Task<BookingDto> Handle(CreateBookingCommand command, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> Handle(CreateBookingCommand command, CancellationToken cancellationToken)
     {
+
         var booking = Booking.Create(
             new ResourceId(command.ResourceId),
             new Customer(command.CustomerName, new Email(command.CustomerEmail)),
             new DateRange(command.Start, command.End),
-            clock);
+            _clock.currentTime);
 
-        await bookings.AddAsync(booking, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await _bookings.AddAsync(booking, cancellationToken);
 
-        return BookingDto.From(booking);
+        return booking.Id.Value;
     }
 }

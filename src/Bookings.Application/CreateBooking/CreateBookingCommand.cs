@@ -1,4 +1,5 @@
-using MediatR;
+using Bookings.Application.Abstractions;
+using Bookings.Application.Abstractions.BaseComandQuery;
 
 namespace Bookings.Application.CreateBooking;
 
@@ -7,4 +8,4 @@ public sealed record CreateBookingCommand(
     string CustomerName,
     string CustomerEmail,
     DateTimeOffset Start,
-    DateTimeOffset End) : IRequest<BookingDto>;
+    DateTimeOffset End) : ICommand<Guid>;

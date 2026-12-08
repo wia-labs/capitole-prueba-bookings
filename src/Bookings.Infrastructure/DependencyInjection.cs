@@ -1,4 +1,6 @@
 using Bookings.Application.Abstractions;
+using Bookings.Application.Abstractions.Clock;
+using Bookings.Infrastructure.Clock;
 using Bookings.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +20,7 @@ public static class DependencyInjection
         services.AddDbContext<BookingsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<BookingsDbContext>());
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IDateTimeOffsetProvider, DateTimeOffsetProvider>();
 
         services.AddHealthChecks().AddDbContextCheck<BookingsDbContext>("database");
 

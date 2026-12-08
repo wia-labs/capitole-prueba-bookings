@@ -1,5 +1,4 @@
-using Bookings.Api.Correlation;
-using Bookings.Api.ErrorHandling;
+using Bookings.Api.Middleware;
 using Bookings.Application;
 using Bookings.Infrastructure;
 using Npgsql;
@@ -45,8 +44,6 @@ builder.Services.AddSwaggerGen(options =>
     }
 });
 
-builder.Services.AddApiErrorHandling();
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -66,7 +63,8 @@ if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseExceptionHandler();
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 app.UseStatusCodePages();
 
 // Configure the HTTP request pipeline.

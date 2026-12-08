@@ -30,6 +30,9 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
 
         builder.Property(b => b.CreatedAt).HasColumnName("created_at").IsRequired();
 
+        // Token de concurrencia optimista: Npgsql lo mapea a la columna de sistema xmin de PostgreSQL.
+        builder.Property(b => b.Version).IsRowVersion();
+
         builder.OwnsOne(b => b.Customer, customer =>
         {
             customer.Property(c => c.Name)
@@ -52,7 +55,7 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         });
         builder.Navigation(b => b.Period).IsRequired();
 
-        builder.Ignore(b => b.DomainEvents);
+
 
         builder.HasIndex(b => b.ResourceId);
     }

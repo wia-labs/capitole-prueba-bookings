@@ -1,3 +1,4 @@
+using Bookings.Application.Abstractions.Clock;
 using Bookings.Domain;
 using FluentValidation;
 
@@ -6,7 +7,7 @@ namespace Bookings.Application.CreateBooking;
 // Las claves de error coinciden con los campos del cuerpo de la petición.
 public sealed class CreateBookingCommandValidator : AbstractValidator<CreateBookingCommand>
 {
-    public CreateBookingCommandValidator(TimeProvider clock)
+    public CreateBookingCommandValidator(IDateTimeOffsetProvider clock)
     {
         RuleFor(x => x.ResourceId)
             .Must(value => !string.IsNullOrWhiteSpace(value)).WithMessage("El recurso es obligatorio.")
@@ -27,7 +28,7 @@ public sealed class CreateBookingCommandValidator : AbstractValidator<CreateBook
             .OverridePropertyName("customer.email");
 
         RuleFor(x => x.Start)
-            .Must(start => start > clock.GetUtcNow()).WithMessage("El inicio de la reserva debe estar en el futuro.")
+            .Must(start => start > clock.currentTime).WithMessage("El inicio de la reserva debe estar en el futuro.")
             .OverridePropertyName("start");
 
         RuleFor(x => x.End)

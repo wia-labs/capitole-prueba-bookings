@@ -8,7 +8,7 @@
 
 - **Excepciones de dominio** (`DomainException` con `Code`, `Kind` y `Field`) en lugar de un tipo `Result`. Mantiene el agregado y los value objects simples y el handler lineal. La API las traduce a `ProblemDetails` con la extensión `code`: `Validation` → 400, `Conflict` → 409, `InvalidState` → 422.
 - **Validación en dos niveles.** `ValidationBehavior` (FluentValidation) devuelve todos los errores por campo en un 400 (`code = validation.failed`); el dominio mantiene sus invariantes como última barrera. Las claves de `errors` coinciden con los campos de la petición (`start`, `end`, `customer.email`…).
-- **MediatR 12.5.0**, última versión con licencia Apache 2.0 (desde la 13 es de pago). Se fija esa versión a propósito.
+- **Mediator propio** (`ISender`, `IRequestHandler`, `IPipelineBehavior` en `Bookings.Application`) en lugar de MediatR (licencia de pago desde la v13). Es una implementación mínima: resuelve el handler por DI y encadena los behaviors en el orden de registro, sin dependencias externas.
 - **EF Core + PostgreSQL** con migraciones; los value objects se mapean con conversiones y `OwnsOne`. Las fechas se persisten en `timestamptz` (UTC). `BookingsDbContext` implementa `IUnitOfWork`: un único commit por command.
 - **Migraciones al arrancar** solo si `Database:MigrateOnStartup` es `true` (Development y tests).
 - **CorrelationId**: middleware que acepta `X-Correlation-Id` (corto y seguro) o genera uno, lo devuelve en la respuesta, lo añade al scope de logs, a la traza y a los `ProblemDetails`.

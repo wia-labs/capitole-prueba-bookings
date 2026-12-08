@@ -1,3 +1,4 @@
+using Bookings.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
@@ -27,6 +28,9 @@ public sealed class ApiFixture : IAsyncLifetime
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("OpenTelemetry:EnableOtlpExporter", "false");
         });
+
+        // La API ya no migra al arrancar: el esquema se aplica aquí.
+        await Factory.Services.MigrateDatabaseAsync();
     }
 
     public async Task DisposeAsync()
