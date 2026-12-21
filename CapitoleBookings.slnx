@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/Elementos de la solución/">
+    <File Path="AGENTS.md" />
+    <File Path="collector-config-local.yaml" />
+    <File Path="docker-compose.yml" />
+    <File Path="docs/decisions/0001-postgres-and-testcontainers.md" />
+    <File Path="docs/decisions/0002-arquitectura-hexagonal.md" />
+  </Folder>
+  <Project Path="src/Bookings.Api/Bookings.Api.csproj" Id="1bc7ce6a-89fa-46f8-8819-93069b14fa12" />
+  <Project Path="src/Bookings.Application/Bookings.Application.csproj" Id="f8219f03-f73d-4eed-9564-a8499b3a7c5c" />
+  <Project Path="src/Bookings.Contracts/Bookings.Contracts.csproj" Id="1765833c-71f3-4a1a-9d45-50928953df17" />
+  <Project Path="src/Bookings.Domain/Bookings.Domain.csproj" Id="53234528-bf8a-4627-8157-bdf4f553fca0" />
+  <Project Path="src/Bookings.Infrastructure/Bookings.Infrastructure.csproj" Id="5e60c79a-c8b8-42c4-a7a9-cd208c6051ab" />
+  <Project Path="src/Bookings.Notifications.Worker/Bookings.Notifications.Worker.csproj" Id="42514d78-c379-40bd-879f-3979637e7f03" />
+  <Project Path="tests/Bookings.Api.IntegrationTests/Bookings.Api.IntegrationTests.csproj" Id="6514ffd8-62bc-49c6-a5f0-a3d4548103cf" />
+  <Project Path="tests/Bookings.Application.Tests/Bookings.Application.Tests.csproj" Id="76748301-430e-42a2-a184-36b16403269c" />
+  <Project Path="tests/Bookings.Architecture.Tests/Bookings.Architecture.Tests.csproj" />
+  <Project Path="tests/Bookings.Domain.Tests/Bookings.Domain.Tests.csproj" Id="1e515324-b77d-4ea7-ba43-dfe0a9d0f816" />
+</Solution>
