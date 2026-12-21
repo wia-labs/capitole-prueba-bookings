@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddPipelineBehavior(typeof(ValidationBehavior<,>));
         services.AddPipelineBehavior(typeof(TransactionBehavior<,>));
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
+        services.AddScoped<BookingDomainEventHandler>();
 
         return services;
     }

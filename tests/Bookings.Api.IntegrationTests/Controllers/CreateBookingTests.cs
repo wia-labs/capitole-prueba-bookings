@@ -120,10 +120,26 @@ public class CreateBookingTests(ApiFixture fixture)
     }
 
     [DockerFact]
-    public async Task Health_ConLaBaseDeDatosDisponible_Devuelve200()
+    public async Task Health_ConBaseDeDatosYBrokerDisponibles_Devuelve200()
     {
-        var response = await Client().GetAsync("/health");
+        using var client = Client();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        HttpResponseMessage response;
+        do
+        {
+            response = await client.GetAsync("/health", timeout.Token);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                break;
+            }
+            response.Dispose();
+            await Task.Delay(250, timeout.Token);
+        }
+        while (true);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
     }
 }
