@@ -29,7 +29,15 @@ public static class DependencyInjection
         services.AddSingleton<RabbitTopology>();
         services.AddMassTransit(bus => bus.UsingRabbitMq((context, rabbit) =>
         {
-            rabbit.Host(new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"));
+
+            rabbit.Host(new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"), cfg =>
+            {
+                cfg.Password(configuration["RabbitMQ:Password"] ?? "guest");
+                cfg.Username(configuration["RabbitMQ:Username"] ?? "bookings");
+
+
+            });
+
             rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ConfirmedExchange));
             rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.CancelledExchange));
             rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "direct");

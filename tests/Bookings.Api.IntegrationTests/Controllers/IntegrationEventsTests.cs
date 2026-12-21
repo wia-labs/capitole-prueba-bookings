@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Bookings.Contracts;
 using Bookings.Infrastructure;
+using Bookings.Infrastructure.Messaging;
 using Bookings.Notifications.Worker;
 using MassTransit;
 using Microsoft.AspNetCore.Hosting;
@@ -25,11 +27,22 @@ public sealed class IntegrationEventsTests
         await using var rabbit = new RabbitMqBuilder("rabbitmq:4.4.1-management-alpine").Build();
         await Task.WhenAll(postgres.StartAsync(), rabbit.StartAsync());
 
+        var publishTraces = new System.Collections.Concurrent.ConcurrentBag<(string Source, ActivityTraceId TraceId)>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is MessagingTelemetry.OutboxSourceName or MessagingTelemetry.MassTransitSourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStarted = activity => publishTraces.Add((activity.Source.Name, activity.TraceId))
+        };
+        ActivitySource.AddActivityListener(listener);
+
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:Bookings", postgres.GetConnectionString());
             builder.UseSetting("RabbitMQ:Host", rabbit.GetConnectionString());
+            builder.UseSetting("RabbitMQ:Username", RabbitMqBuilder.DefaultUsername);
+            builder.UseSetting("RabbitMQ:Password", RabbitMqBuilder.DefaultPassword);
             builder.UseSetting("OpenTelemetry:EnableOtlpExporter", "false");
         });
         await factory.Services.MigrateDatabaseAsync();
@@ -67,21 +80,44 @@ public sealed class IntegrationEventsTests
         await WaitUntilAsync(async () => await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM \"OutboxMessages\" WHERE \"ProcessedAtUtc\" IS NOT NULL") == 2);
         Assert.Equal(2, await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM \"OutboxMessages\""));
 
+        // El span de MassTransit debe colgar de la traza de la petición HTTP que generó el mensaje.
+        var storedTraceIds = new List<ActivityTraceId>();
+        await using (var traceConnection = new NpgsqlConnection(postgres.GetConnectionString()))
+        {
+            await traceConnection.OpenAsync();
+            await using var traceCommand = new NpgsqlCommand("SELECT \"TraceParent\" FROM \"OutboxMessages\"", traceConnection);
+            await using var traceReader = await traceCommand.ExecuteReaderAsync();
+            while (await traceReader.ReadAsync())
+            {
+                Assert.False(traceReader.IsDBNull(0));
+                storedTraceIds.Add(ActivityContext.Parse(traceReader.GetString(0), null).TraceId);
+            }
+        }
+
+        Assert.Equal(2, storedTraceIds.Count);
+        foreach (var traceId in storedTraceIds)
+        {
+            Assert.Contains(publishTraces, trace => trace.Source == MessagingTelemetry.OutboxSourceName && trace.TraceId == traceId);
+            Assert.Contains(publishTraces, trace => trace.Source == MessagingTelemetry.MassTransitSourceName && trace.TraceId == traceId);
+        }
+
         var hostBuilder = Host.CreateApplicationBuilder();
         hostBuilder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Notifications"] = postgres.GetConnectionString(),
-            ["RabbitMQ:Host"] = rabbit.GetConnectionString()
+            ["RabbitMQ:Host"] = rabbit.GetConnectionString(),
+            ["RabbitMQ:Username"] = RabbitMqBuilder.DefaultUsername,
+            ["RabbitMQ:Password"] = RabbitMqBuilder.DefaultPassword
         });
         hostBuilder.Services.AddNotifications(hostBuilder.Configuration);
         using var worker = hostBuilder.Build();
         await worker.StartAsync();
         try
         {
-            await WaitUntilAsync(async () => await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications.notifications") == 2);
+            await WaitUntilAsync(async () => await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications") == 2);
             await using var connection = new NpgsqlConnection(postgres.GetConnectionString());
             await connection.OpenAsync();
-            await using var command = new NpgsqlCommand("SELECT event_id, payload::text FROM notifications.notifications WHERE event_type = 'BookingConfirmedV1'", connection);
+            await using var command = new NpgsqlCommand("SELECT event_id, payload::text FROM notifications WHERE event_type = 'BookingConfirmedV1'", connection);
             await using var reader = await command.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
             var original = System.Text.Json.JsonSerializer.Deserialize<BookingConfirmedV1>(reader.GetString(1))!;
@@ -95,7 +131,7 @@ public sealed class IntegrationEventsTests
             Assert.Equal(reader.GetGuid(0), original.EventId);
             await reader.DisposeAsync();
 
-            command.CommandText = "SELECT payload::text FROM notifications.notifications WHERE event_type = 'BookingCancelledV1'";
+            command.CommandText = "SELECT payload::text FROM notifications WHERE event_type = 'BookingCancelledV1'";
             var cancelled = System.Text.Json.JsonSerializer.Deserialize<BookingCancelledV1>((string)(await command.ExecuteScalarAsync())!)!;
             Assert.Equal(first, cancelled.BookingId);
             Assert.Equal("Cambio", cancelled.Reason);
@@ -104,7 +140,7 @@ public sealed class IntegrationEventsTests
             var publisher = worker.Services.GetRequiredService<IPublishEndpoint>();
             await publisher.Publish(original, context => context.SetRoutingKey(BookingMessagingTopology.ConfirmedRoutingKey));
             await Task.Delay(TimeSpan.FromSeconds(3));
-            Assert.Equal(2, await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications.notifications"));
+            Assert.Equal(2, await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications"));
 
             var rabbitFactory = new ConnectionFactory { Uri = new Uri(rabbit.GetConnectionString()) };
             await using var rabbitConnection = await rabbitFactory.CreateConnectionAsync();
@@ -114,7 +150,7 @@ public sealed class IntegrationEventsTests
             var invalid = original with { EventId = Guid.NewGuid(), CorrelationId = null! };
             await publisher.Publish(invalid, context => context.SetRoutingKey(BookingMessagingTopology.ConfirmedRoutingKey));
             await WaitUntilAsync(async () => (await channel.QueueDeclarePassiveAsync(errorQueue)).MessageCount == 1);
-            Assert.Equal(2, await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications.notifications"));
+            Assert.Equal(2, await ScalarAsync(postgres.GetConnectionString(), "SELECT count(*) FROM notifications"));
         }
         finally
         {

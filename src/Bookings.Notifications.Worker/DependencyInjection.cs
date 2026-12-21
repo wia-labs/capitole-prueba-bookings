@@ -19,7 +19,11 @@ public static class DependencyInjection
             bus.AddConsumer<BookingCancelledConsumer>();
             bus.UsingRabbitMq((context, rabbit) =>
             {
-                rabbit.Host(new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"));
+                rabbit.Host(new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"), cfg =>
+                {
+                    cfg.Username(configuration["RabbitMQ:Username"] ?? "bookings");
+                    cfg.Password(configuration["RabbitMQ:Password"] ?? "788e028c684c91dd217251e755cc969cac24f975cb71a255");
+                });
                 rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ConfirmedExchange));
                 rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.CancelledExchange));
                 rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "direct");

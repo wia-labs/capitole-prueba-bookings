@@ -1,6 +1,7 @@
 using Bookings.Api.Middleware;
 using Bookings.Application;
 using Bookings.Infrastructure;
+using Bookings.Infrastructure.Messaging;
 using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -17,6 +18,8 @@ var telemetry = builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
         .AddSqlClientInstrumentation()
+        .AddRabbitMQInstrumentation()
+        .AddSource(MessagingTelemetry.MassTransitSourceName, MessagingTelemetry.OutboxSourceName)
         .AddNpgsql())
     .WithMetrics(metrics => metrics
         .AddAspNetCoreInstrumentation()

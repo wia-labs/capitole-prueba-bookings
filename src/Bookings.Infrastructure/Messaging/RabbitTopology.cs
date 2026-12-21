@@ -10,7 +10,9 @@ public sealed class RabbitTopology(IConfiguration configuration)
     {
         var factory = new ConnectionFactory
         {
-            Uri = new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/")
+            Uri = new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"),
+            UserName = configuration["RabbitMQ:Username"] ?? "bookings",
+            Password = configuration["RabbitMQ:Password"] ?? "788e028c684c91dd217251e755cc969cac24f975cb71a255"
         };
         await using var connection = await factory.CreateConnectionAsync(cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);

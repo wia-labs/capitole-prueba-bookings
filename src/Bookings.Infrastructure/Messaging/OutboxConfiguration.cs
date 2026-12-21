@@ -11,6 +11,7 @@ public sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.HasKey(message => message.Id);
         builder.Property(message => message.Type).HasMaxLength(100).IsRequired();
         builder.Property(message => message.Payload).HasColumnType("jsonb").IsRequired();
+        builder.Property(message => message.TraceParent).HasMaxLength(55);
         builder.HasIndex(message => new { message.ProcessedAtUtc, message.OccurredAtUtc });
     }
 }

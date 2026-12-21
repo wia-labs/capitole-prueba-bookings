@@ -14,6 +14,12 @@ public sealed class RabbitHealthCheck(IConfiguration configuration) : IHealthChe
             {
                 Uri = new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/")
             };
+            if (configuration["RabbitMQ:Username"] is { Length: > 0 } username)
+            {
+                factory.UserName = username;
+                factory.Password = configuration["RabbitMQ:Password"] ?? string.Empty;
+            }
+
             await using var connection = await factory.CreateConnectionAsync(cancellationToken);
             return HealthCheckResult.Healthy();
         }

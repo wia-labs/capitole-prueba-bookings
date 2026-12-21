@@ -15,7 +15,7 @@ public sealed class NotificationStore(NpgsqlDataSource dataSource, ILogger<Notif
     {
         await using var command = dataSource.CreateCommand("""
             CREATE SCHEMA IF NOT EXISTS notifications;
-            CREATE TABLE IF NOT EXISTS notifications.notifications (
+            CREATE TABLE IF NOT EXISTS notifications (
                 event_id uuid PRIMARY KEY,
                 booking_id uuid NOT NULL,
                 event_type text NOT NULL,
@@ -32,7 +32,7 @@ public sealed class NotificationStore(NpgsqlDataSource dataSource, ILogger<Notif
         var inserted = await Retry.ExecuteAsync(async token =>
         {
             await using var command = dataSource.CreateCommand("""
-                INSERT INTO notifications.notifications (event_id, booking_id, event_type, correlation_id, payload)
+                INSERT INTO notifications (event_id, booking_id, event_type, correlation_id, payload)
                 VALUES (@eventId, @bookingId, @eventType, @correlationId, @payload::jsonb)
                 ON CONFLICT (event_id) DO NOTHING;
                 """);

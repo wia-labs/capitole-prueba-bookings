@@ -7,4 +7,7 @@ public sealed class OutboxMessage
     public string Payload { get; set; } = null!;
     public DateTimeOffset OccurredAtUtc { get; set; }
     public DateTimeOffset? ProcessedAtUtc { get; set; }
+
+    // traceparent W3C de la petición que originó el mensaje.
+    public string? TraceParent { get; set; }
 }

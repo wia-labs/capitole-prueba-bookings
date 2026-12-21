@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Bookings.Contracts;
 using Bookings.Infrastructure.Persistence;
@@ -35,6 +36,13 @@ public sealed class OutboxPublisher(IServiceScopeFactory scopeFactory, RabbitTop
                     await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
                     continue;
                 }
+
+                // El publicador corre fuera de la petición: se restaura su traza para que el span de MassTransit cuelgue de ella.
+                ActivityContext.TryParse(message.TraceParent, null, out var parentContext);
+                using var activity = MessagingTelemetry.OutboxSource.StartActivity(
+                    "outbox publish", ActivityKind.Producer, parentContext);
+                activity?.SetTag("messaging.message.type", message.Type);
+                activity?.SetTag("outbox.message_id", message.Id);
 
                 await Retry.ExecuteAsync(async token =>
                 {

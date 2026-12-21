@@ -30,7 +30,8 @@ public sealed class IntegrationEventSink(BookingsDbContext db) : IIntegrationEve
         Id = id,
         Type = type,
         Payload = JsonSerializer.Serialize(message),
-        OccurredAtUtc = occurredAt
+        OccurredAtUtc = occurredAt,
+        TraceParent = Activity.Current?.Id is { Length: 55 } traceParent ? traceParent : null
     });
 
     private static string CorrelationId() => Activity.Current?.GetBaggageItem("correlation_id") ?? Guid.NewGuid().ToString("N");

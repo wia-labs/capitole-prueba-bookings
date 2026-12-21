@@ -18,6 +18,10 @@ Al confirmar o cancelar, el agregado registra un evento de dominio. El `BookingD
 
 El publicador consulta la outbox cada dos segundos, bloquea una fila con `FOR UPDATE SKIP LOCKED` y la marca procesada solo después de publicar mediante MassTransit con confirmación del broker. Polly reintenta tres veces con espera exponencial; si sigue fallando, conserva la fila y vuelve a intentar después de cinco segundos. La API puede confirmar con RabbitMQ caído. La publicación es **al menos una vez**: una caída después de publicar y antes de marcar la fila puede producir duplicados. No se garantiza el orden de entrega entre instancias.
 
+### Trazas (OpenTelemetry)
+
+El publicador corre en segundo plano, fuera de la petición HTTP, así que la outbox guarda el `traceparent` W3C de la petición en `OutboxMessages.TraceParent`. Al publicar, `OutboxPublisher` abre un span `outbox publish` (fuente `Bookings.Outbox`) con ese contexto como padre; el span de publicación de MassTransit y, vía cabeceras del mensaje, el de consumo del worker cuelgan de la misma traza. La API registra las fuentes `MassTransit` y `Bookings.Outbox`; el worker exporta `MassTransit` y `Npgsql` por OTLP (`OpenTelemetry:EnableOtlpExporter`, `OpenTelemetry:OtlpEndpoint`).
+
 ### Topología RabbitMQ
 
 | Exchange durable | Tipo | Routing key | Destino |

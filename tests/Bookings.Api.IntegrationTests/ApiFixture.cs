@@ -29,6 +29,8 @@ public sealed class ApiFixture : IAsyncLifetime
             builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:Bookings", _postgres.GetConnectionString());
             builder.UseSetting("RabbitMQ:Host", _rabbit.GetConnectionString());
+            builder.UseSetting("RabbitMQ:Username", RabbitMqBuilder.DefaultUsername);
+            builder.UseSetting("RabbitMQ:Password", RabbitMqBuilder.DefaultPassword);
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("OpenTelemetry:EnableOtlpExporter", "false");
         });
