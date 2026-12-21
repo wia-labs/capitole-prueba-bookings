@@ -26,6 +26,8 @@ public class GetBookingByIdHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(Dto(id), result.Value);
+        Assert.IsType<BookingByIdSpec>(_store.Specification);
+        Assert.Equal(id, Assert.IsType<BookingByIdSpec>(_store.Specification).BookingId.Value);
     }
 
     [Fact]
@@ -54,9 +56,19 @@ public class GetBookingByIdHandlerTests
 
         public int GetByIdCalls { get; private set; }
 
-        public Task<BookingDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public Specification<Booking>? Specification { get; private set; }
+
+        public Task<BookingDto?> GetByIdAsync(
+            Specification<Booking> specification,
+            CancellationToken cancellationToken)
         {
             GetByIdCalls++;
+            Specification = specification;
+
+            var id = specification is BookingByIdSpec byId
+                ? byId.BookingId.Value
+                : Guid.Empty;
+
             return Task.FromResult(Bookings.GetValueOrDefault(id));
         }
 

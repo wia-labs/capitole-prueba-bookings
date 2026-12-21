@@ -64,7 +64,9 @@ public class GetBookingsHandlerTests
 
         public int PageSize { get; private set; }
 
-        public Task<BookingDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        public Task<BookingDto?> GetByIdAsync(
+            Specification<Booking> specification,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<PagedResult<BookingDto>> SearchAsync(

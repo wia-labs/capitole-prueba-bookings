@@ -1,4 +1,3 @@
-using Bookings.Application.Abstractions;
 using Bookings.Application.CreateBooking;
 using Bookings.Domain;
 using Bookings.Domain.Common;
@@ -37,16 +36,5 @@ public class CreateBookingHandlerTests
 
         Assert.Equal("booking.start_in_past", ex.Code);
         Assert.Empty(_repository.Added);
-    }
-
-    private sealed class FakeBookingRepository : IBookingRepository
-    {
-        public List<Booking> Added { get; } = [];
-
-        public Task AddAsync(Booking booking, CancellationToken cancellationToken)
-        {
-            Added.Add(booking);
-            return Task.CompletedTask;
-        }
     }
 }

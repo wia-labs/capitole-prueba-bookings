@@ -1,5 +1,10 @@
 ﻿using Bookings.Application;
+using Bookings.Application.Abstractions;
+using Bookings.Application.CancelBooking;
+using Bookings.Application.ConfirmBooking;
 using Bookings.Application.CreateBooking;
+using Bookings.Application.ConfirmBooking;
+using Bookings.Application.CancelBooking;
 using Bookings.Application.GetBookingById;
 using Bookings.Application.GetBookings;
 using Bookings.Application.Abstractions.Messaging;
@@ -73,19 +78,51 @@ public sealed class BookingsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var resultado = await sender.Send(new GetBookingByIdQuery(id), cancellationToken);
-        if (resultado.IsFailure)
+        return ToActionResult(resultado);
+    }
+
+    /// <summary>Confirma una reserva pendiente. Falla si se solapa con otra confirmada del mismo recurso.</summary>
+    /// <param name="id">Identificador de la reserva.</param>
+    [HttpPost("{id:guid}/confirm")]
+    [ProducesResponseType<BookingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Confirm(Guid id, CancellationToken cancellationToken)
+    {
+        var resultado = await sender.Send(new ConfirmBookingCommand(id), cancellationToken);
+        return ToActionResult(resultado);
+    }
+
+    /// <summary>Cancela una reserva pendiente o confirmada, con motivo opcional.</summary>
+    /// <param name="id">Identificador de la reserva.</param>
+    /// <param name="request">Cuerpo opcional con el motivo.</param>
+    [HttpPost("{id:guid}/cancel")]
+    [ProducesResponseType<BookingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Cancel(Guid id, CancelBookingRequest? request, CancellationToken cancellationToken)
+    {
+        var resultado = await sender.Send(new CancelBookingCommand(id, request?.Reason), cancellationToken);
+        return ToActionResult(resultado);
+    }
+
+    private IActionResult ToActionResult(Result<BookingDto> resultado)
+    {
+        if (resultado.IsSuccess)
         {
-            return resultado.Error.Code == BookingErrors.NotFoundCode
-                ? NotFound(new ProblemDetails
-                {
-                    Status = StatusCodes.Status404NotFound,
-                    Title = "Reserva no encontrada",
-                    Detail = resultado.Error.Name,
-                    Extensions = { ["code"] = resultado.Error.Code },
-                })
-                : BadRequest(resultado.Error);
+            return Ok(resultado.Value);
         }
 
-        return Ok(resultado.Value);
+        return resultado.Error.Code == BookingErrors.NotFoundCode
+            ? NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Reserva no encontrada",
+                Detail = resultado.Error.Name,
+                Extensions = { ["code"] = resultado.Error.Code },
+            })
+            : BadRequest(resultado.Error);
     }
 }

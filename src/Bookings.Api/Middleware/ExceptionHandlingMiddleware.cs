@@ -1,4 +1,5 @@
 ﻿using Bookings.Application.Exceptions;
+using Bookings.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bookings.Api.Middleware
@@ -24,7 +25,11 @@ namespace Bookings.Api.Middleware
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Ocurrio una exception: {Message}", exception.Message);
+                _logger.Log(
+                    exception is DomainException or ConcurrencyException ? LogLevel.Warning : LogLevel.Error,
+                    exception,
+                    "Ocurrio una exception: {Message}",
+                    exception.Message);
                 var exceptionDetails = GetExceptionDetails(exception);
                 var problemDetails = new ProblemDetails
                 {
@@ -34,6 +39,11 @@ namespace Bookings.Api.Middleware
                     Detail = exceptionDetails.Detail
                 };
 
+                if (exceptionDetails.Code is not null)
+                {
+                    problemDetails.Extensions["code"] = exceptionDetails.Code;
+                }
+
                 if (exceptionDetails.Errors is not null)
                 {
                     problemDetails.Extensions["errors"] = exceptionDetails.Errors;
@@ -41,7 +51,7 @@ namespace Bookings.Api.Middleware
 
                 context.Response.StatusCode = exceptionDetails.Status;
 
-                await context.Response.WriteAsJsonAsync(problemDetails);
+                await context.Response.WriteAsJsonAsync(problemDetails, options: null, contentType: "application/problem+json");
 
             }
         }
@@ -56,6 +66,27 @@ namespace Bookings.Api.Middleware
                     "Validacion de Error",
                     "han ocurrido uno o mas errores de validacion",
                     validationException.Errors
+                ),
+                DomainException domainException => new ExceptionDetails(
+                    domainException.Kind switch
+                    {
+                        DomainErrorKind.Conflict => StatusCodes.Status409Conflict,
+                        DomainErrorKind.InvalidState => StatusCodes.Status422UnprocessableEntity,
+                        _ => StatusCodes.Status400BadRequest,
+                    },
+                    "DomainError",
+                    "Regla de negocio incumplida",
+                    domainException.Message,
+                    null,
+                    domainException.Code
+                ),
+                ConcurrencyException => new ExceptionDetails(
+                    StatusCodes.Status409Conflict,
+                    "ConcurrencyConflict",
+                    "Conflicto de concurrencia",
+                    "La reserva fue modificada por otra operación. Reintenta la petición.",
+                    null,
+                    "booking.concurrency_conflict"
                 ),
                 _ => new ExceptionDetails(
                     StatusCodes.Status500InternalServerError,
@@ -74,7 +105,8 @@ namespace Bookings.Api.Middleware
             string Type,
             string Title,
             string Detail,
-            IEnumerable<object>? Errors
+            IEnumerable<object>? Errors,
+            string? Code = null
         );
 
     }

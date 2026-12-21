@@ -58,7 +58,7 @@ public class CreateBookingTests(ApiFixture fixture)
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("ValidationFailure", body.RootElement.GetProperty("type").GetString());
         var errors = ErrorProperties(body);

@@ -4,6 +4,7 @@ namespace Bookings.Domain;
 
 public sealed class Booking : Entity
 {
+    public const int ReasonMaxLength = 500;
 
 
 
@@ -52,4 +53,52 @@ public sealed class Booking : Entity
         booking.RaiseDomainEvent(new BookingCreated(booking.Id, resourceId, fechaCreacion));
         return booking;
     }
+
+    /// <summary>
+    /// Confirma una reserva pendiente. <paramref name="overlapsConfirmedBooking"/> indica si ya existe otra reserva
+    /// confirmada del mismo recurso que se solapa (se evalúa en base de datos con <c>ConfirmedOverlappingBookingSpec</c>).
+    /// </summary>
+    public void Confirm(bool overlapsConfirmedBooking, DateTimeOffset now)
+    {
+        if (Status != BookingStatus.Pending)
+        {
+            throw InvalidTransition(BookingStatus.Confirmed);
+        }
+
+        if (overlapsConfirmedBooking)
+        {
+            throw new DomainException(
+                "booking.overlap",
+                "El recurso ya tiene una reserva confirmada que se solapa con este intervalo.",
+                DomainErrorKind.Conflict);
+        }
+
+        Status = BookingStatus.Confirmed;
+        RaiseDomainEvent(new BookingConfirmed(Id, ResourceId, Period, Customer.Email, now));
+    }
+
+    public void Cancel(string? reason, DateTimeOffset now)
+    {
+        if (Status == BookingStatus.Cancelled)
+        {
+            throw InvalidTransition(BookingStatus.Cancelled);
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (trimmed?.Length > ReasonMaxLength)
+        {
+            throw new DomainException(
+                "booking.reason_too_long",
+                $"El motivo no puede superar {ReasonMaxLength} caracteres.",
+                field: "reason");
+        }
+
+        Status = BookingStatus.Cancelled;
+        RaiseDomainEvent(new BookingCancelled(Id, ResourceId, Period, Customer.Email, trimmed, now));
+    }
+
+    private DomainException InvalidTransition(BookingStatus target) => new(
+        "booking.invalid_transition",
+        $"No se puede pasar de {Status} a {target}.",
+        DomainErrorKind.InvalidState);
 }
