@@ -2,15 +2,18 @@
 
 Microservicio de reservas con PostgreSQL y RabbitMQ. La solución actual utiliza .NET 10; el frontend aún no está implementado.
 
-## Arranque local
+## Arranque con Docker Compose
 
-1. Instalar Docker y el SDK de .NET 10. Copiar `.env.example` a `.env` en la raíz y sustituir las contraseñas de ejemplo. No guardar credenciales reales en Git.
-2. Desde la raíz ejecutar `docker compose up -d postgres rabbitmq`.
-3. Configurar en el entorno de la API `ConnectionStrings__Bookings` con la conexión a PostgreSQL y `RabbitMQ__Host` con la URI AMQP de RabbitMQ. El usuario y las contraseñas deben coincidir con `docker-compose.yml` y `.env`; el puerto local AMQP es 5672. En desarrollo `Database:MigrateOnStartup` aplica las migraciones; en otros entornos hay que aplicarlas antes de arrancar la API.
-4. Ejecutar `dotnet run --project src\Bookings.Api`.
-5. En otra terminal, configurar `ConnectionStrings__Notifications` con una conexión a PostgreSQL y `RabbitMQ__Host` con la misma URI AMQP, y ejecutar `dotnet run --project src\Bookings.Notifications.Worker`. El worker crea su propio esquema `notifications` y necesita permisos de creación de esquema y tabla al arrancar. Se puede utilizar la misma base de datos con una conexión independiente.
+1. Instalar Docker Desktop. Copiar `.env.example` a `.env` en la raíz y sustituir las contraseñas de ejemplo por valores locales; para PostgreSQL se permiten letras y números. No guardar credenciales reales en Git.
+2. Desde la raíz ejecutar `docker compose up --build -d`. Compose construye y arranca la API, el Worker, PostgreSQL, RabbitMQ y los servicios de observabilidad. La API aplica las migraciones al iniciar; el Worker prepara su esquema `notifications`.
+3. Abrir Swagger en `http://localhost:8080/swagger` o el health check en `http://localhost:8080/health`. 
+   RabbitMQ management: `http://localhost:15672`; 
+   pgAdmin: `http://localhost:5050`; 
+   Seq: `http://localhost:5341`; (Aplicación de logging) 
+   Zipkin: `http://localhost:9411`.(Aplicación de Tracing)
+   
 
-En PowerShell las variables se establecen con `$env:ConnectionStrings__Bookings = '<cadena de conexión>'` y `$env:RabbitMQ__Host = '<URI AMQP>'`; configurar también `ConnectionStrings__Notifications` para el worker. No incluir estas credenciales en el repositorio. La consola de RabbitMQ está en `http://localhost:15672`.
+Consultar estado con `docker compose ps` y logs con `docker compose logs -f api worker`. Para detener los servicios sin borrar datos: `docker compose down`. Los datos persisten en volúmenes; `docker compose down -v` también los elimina.
 
 ## Eventos de integración
 
@@ -36,3 +39,35 @@ El worker inserta la notificación simulada en `notifications`, con una clave pr
 ## Pruebas
 
 Ejecutar `dotnet test` desde la raíz y `dotnet format --verify-no-changes`. Las pruebas de integración requieren Docker; se omiten cuando no está disponible, salvo si se establece `TESTCONTAINERS_REQUIRED=true`. La prueba de eventos utiliza PostgreSQL y RabbitMQ reales y comprueba recuperación del broker, outbox, correlación, deduplicación y DLQ.
+
+
+## Mini- ADR
+
+a - Validación: FluentValidation y dónde se valida cada cosa VO, command, frontal).
+
+	Se utiliza la interfaz IPipelineBehavior con su clase ValidationBehavior para la validación de los command
+
+b - Elección del mediator.
+	Debido a que la libreria mediatr en su sitio oficial indica que el costo es de $400/month el nivel Enterprise el cual es el unico que cuenta con Priority bug fixes, Priority email support
+    Se utiizo una implementación propia la cual se puede extraer en un nuget propio con una registry propia.
+	
+c - Modelado del solape y estrategia de concurrencia.
+
+	`ConfirmBookingHandler` llama a `LockResourceAsync`, que ejecuta `pg_advisory_xact_lock(hashtext(resource_id))` dentro de la transacción abierta por `TransactionBehavior`.
+	Las confirmaciones del mismo recurso se serializan hasta el commit; la segunda ve la primera ya confirmada (READ COMMITTED reevalúa la consulta tras obtener el bloqueo) y recibe 409. 
+
+d - Outbox, broker e idempotencia del consumidor.
+	Se utilizo una backgroundservice para manejar el Outbox Pattern y la ejecución de los events libreia utilizada MassTransit.RabbitMQ y RabbitMQ.Client para los configuraciones iniciales
+
+	
+## Sección final “Qué haría con más tiempoˮ y declaración de uso de herramientas de IA.
+
+Utilice Github Copilot con el modelo Claude Sonnet 5.5
+La utilise para la imlemnetacion propia del mediator, consulta de ef, y los proyectos de test
+
+“Qué haría con más tiempoˮ
+convertiria la implementación propia del mediator en un nuget.
+mejoraria la descripción de los tag de la telemetria.
+Implementaria (KV,secretos) de los appsettings.
+Implementacion del sonarcloud (analisis estatico) y dependency-check.
+ 

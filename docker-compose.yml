@@ -101,6 +101,53 @@ services:
     volumes:
       - seq-data:/data
 
+  api:
+    build:
+      context: .
+      dockerfile: src/Bookings.Api/Dockerfile
+    container_name: bookings-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Bookings: Host=postgres;Port=5432;Database=store;Username=store;Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "true"
+      RabbitMQ__Host: amqp://rabbitmq:5672/
+      RabbitMQ__Username: bookings
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      OpenTelemetry__EnableOtlpExporter: "true"
+      OpenTelemetry__OtlpEndpoint: http://collector:4317
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      collector:
+        condition: service_started
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/Bookings.Notifications.Worker/Dockerfile
+    container_name: bookings-worker
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Notifications: Host=postgres;Port=5432;Database=store;Username=store;Password=${POSTGRES_PASSWORD}
+      RabbitMQ__Host: amqp://rabbitmq:5672/
+      RabbitMQ__Username: bookings
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      OpenTelemetry__EnableOtlpExporter: "true"
+      OpenTelemetry__OtlpEndpoint: http://collector:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      collector:
+        condition: service_started
+
 volumes:
   postgres-data:
     driver: local

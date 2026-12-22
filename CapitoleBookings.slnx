@@ -3,8 +3,6 @@
     <File Path="AGENTS.md" />
     <File Path="collector-config-local.yaml" />
     <File Path="docker-compose.yml" />
-    <File Path="docs/decisions/0001-postgres-and-testcontainers.md" />
-    <File Path="docs/decisions/0002-arquitectura-hexagonal.md" />
   </Folder>
   <Project Path="src/Bookings.Api/Bookings.Api.csproj" Id="1bc7ce6a-89fa-46f8-8819-93069b14fa12" />
   <Project Path="src/Bookings.Application/Bookings.Application.csproj" Id="f8219f03-f73d-4eed-9564-a8499b3a7c5c" />
