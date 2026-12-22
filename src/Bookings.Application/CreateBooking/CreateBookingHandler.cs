@@ -10,12 +10,13 @@ using Bookings.Application.Abstractions.Messaging;
 namespace Bookings.Application.CreateBooking;
 
 internal sealed class CreateBookingHandler(IBookingRepository _bookings, IDateTimeOffsetProvider _clock)
-    : ICommandHandler<CreateBookingCommand, Guid>
+    : ICommandHandler<CreateBookingCommand>
 {
-    public async Task<Result<Guid>> Handle(CreateBookingCommand command, CancellationToken cancellationToken)
+    public async Task<Result> Handle(CreateBookingCommand command, CancellationToken cancellationToken)
     {
 
         var booking = Booking.Create(
+            new BookingId(command.Id),
             new ResourceId(command.ResourceId),
             new Customer(command.CustomerName, new Email(command.CustomerEmail)),
             new DateRange(command.Start, command.End),
@@ -23,6 +24,6 @@ internal sealed class CreateBookingHandler(IBookingRepository _bookings, IDateTi
 
         await _bookings.AddAsync(booking, cancellationToken);
 
-        return booking.Id.Value;
+        return Result.Success();
     }
 }

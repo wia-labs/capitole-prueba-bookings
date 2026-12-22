@@ -11,7 +11,7 @@ F3 y F4: `POST /api/bookings/{id}/confirm` (`200` · `404` · `409` solape · `4
 - **Concurrencia: bloqueo consultivo por recurso.** Con la concurrencia optimista (`xmin`) no basta: dos reservas distintas son filas distintas y ninguna colisiona. `ConfirmBookingHandler` llama a `LockResourceAsync`, que ejecuta `pg_advisory_xact_lock(hashtext(resource_id))` dentro de la transacción abierta por `TransactionBehavior`. Las confirmaciones del mismo recurso se serializan hasta el commit; la segunda ve la primera ya confirmada (READ COMMITTED reevalúa la consulta tras obtener el bloqueo) y recibe 409. Recursos distintos no se bloquean entre sí. Se descartó el aislamiento serializable (reintentos y más coste) y una restricción de exclusión (`btree_gist` y migración manual). La concurrencia optimista sigue protegiendo la misma reserva (confirmar y cancelar a la vez): `ConcurrencyException` → 409 `booking.concurrency_conflict`.
 - **Traducción de errores** en `ExceptionHandlingMiddleware`: `DomainErrorKind.Validation` → 400, `Conflict` → 409, `InvalidState` → 422, siempre con la extensión `code`. Las respuestas del middleware pasan a `application/problem+json`.
 - **No encontrada**: el handler devuelve `Result.Failure` con `booking.not_found` y el controlador responde 404 con `code`.
-- **Respuesta 200**: devuelve el `BookingDto` actualizado.
+- **Respuesta 200**: sin cuerpo. El cliente consulta `GET /api/bookings/{id}` para ver el estado actualizado. Los errores (`404`, `409`, `422`) mantienen ProblemDetails.
 - **Cancelar**: el motivo es opcional (cuerpo opcional `{ "reason": "..." }`, máx. 500 caracteres, validado con FluentValidation y en el dominio).
 
 ## Pendiente

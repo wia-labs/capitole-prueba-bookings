@@ -23,7 +23,7 @@ public class ConfirmBookingTests(ApiFixture fixture)
             end = Base.AddHours(endHour),
         });
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<Guid>();
+        return response.BookingIdFromLocation();
     }
 
     private Task<HttpResponseMessage> ConfirmAsync(Guid id) => Client().PostAsync($"/api/bookings/{id}/confirm", null);
@@ -48,9 +48,7 @@ public class ConfirmBookingTests(ApiFixture fixture)
         var response = await ConfirmAsync(id);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(id, body.RootElement.GetProperty("id").GetGuid());
-        Assert.Equal("Confirmed", body.RootElement.GetProperty("status").GetString());
+        Assert.Empty(await response.Content.ReadAsStringAsync());
         Assert.Equal("Confirmed", await StatusOfAsync(id));
     }
 

@@ -25,12 +25,13 @@ public class CreateBookingTests(ApiFixture fixture)
         body.RootElement.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("propertyName").GetString()!).ToArray();
 
     [DockerFact]
-    public async Task Post_ConDatosValidos_Devuelve201ConLocationEId()
+    public async Task Post_ConDatosValidos_Devuelve201ConLocationYSinCuerpo()
     {
         var response = await Client().PostAsJsonAsync("/api/bookings", ValidBody());
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var id = await response.Content.ReadFromJsonAsync<Guid>();
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        var id = response.BookingIdFromLocation();
         Assert.NotEqual(Guid.Empty, id);
         Assert.Equal($"/api/bookings/{id}", response.Headers.Location!.OriginalString);
     }

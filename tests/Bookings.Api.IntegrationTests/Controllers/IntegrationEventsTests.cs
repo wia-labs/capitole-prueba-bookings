@@ -60,7 +60,7 @@ public sealed class IntegrationEventsTests
                 end = start.AddHours(1)
             });
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<Guid>();
+            return response.BookingIdFromLocation();
         }
 
         var first = await CreateBooking();

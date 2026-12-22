@@ -7,9 +7,9 @@ using Bookings.Domain.Specifications;
 namespace Bookings.Application.ConfirmBooking;
 
 internal sealed class ConfirmBookingHandler(IBookingRepository bookings, IDateTimeOffsetProvider clock)
-    : ICommandHandler<ConfirmBookingCommand, BookingDto>
+    : ICommandHandler<ConfirmBookingCommand>
 {
-    public async Task<Result<BookingDto>> Handle(ConfirmBookingCommand command, CancellationToken cancellationToken)
+    public async Task<Result> Handle(ConfirmBookingCommand command, CancellationToken cancellationToken)
     {
         var booking = command.Id == Guid.Empty
             ? null
@@ -17,7 +17,7 @@ internal sealed class ConfirmBookingHandler(IBookingRepository bookings, IDateTi
 
         if (booking is null)
         {
-            return Result.Failure<BookingDto>(BookingErrors.NotFound(command.Id));
+            return Result.Failure(BookingErrors.NotFound(command.Id));
         }
 
         // El bloqueo por recurso va antes de la comprobación para que dos confirmaciones concurrentes no se crucen.
@@ -29,6 +29,6 @@ internal sealed class ConfirmBookingHandler(IBookingRepository bookings, IDateTi
 
         booking.Confirm(overlaps, clock.currentTime);
 
-        return BookingDto.From(booking);
+        return Result.Success();
     }
 }

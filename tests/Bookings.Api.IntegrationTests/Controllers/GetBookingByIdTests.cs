@@ -21,7 +21,7 @@ public class GetBookingByIdTests(ApiFixture fixture)
             start,
             end = start.AddHours(1),
         });
-        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        var id = created.BookingIdFromLocation();
 
         var response = await client.GetAsync(created.Headers.Location);
 
