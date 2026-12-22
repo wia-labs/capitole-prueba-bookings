@@ -39,3 +39,35 @@ El worker inserta la notificación simulada en `notifications`, con una clave pr
 ## Pruebas
 
 Ejecutar `dotnet test` desde la raíz y `dotnet format --verify-no-changes`. Las pruebas de integración requieren Docker; se omiten cuando no está disponible, salvo si se establece `TESTCONTAINERS_REQUIRED=true`. La prueba de eventos utiliza PostgreSQL y RabbitMQ reales y comprueba recuperación del broker, outbox, correlación, deduplicación y DLQ.
+
+
+## Mini- ADR
+
+a - Validación: FluentValidation y dónde se valida cada cosa VO, command, frontal).
+
+	Se utiliza la interfaz IPipelineBehavior con su clase ValidationBehavior para la validación de los command
+
+b - Elección del mediator.
+	Debido a que la libreria mediatr en su sitio oficial indica que el costo es de $400/month el nivel Enterprise el cual es el unico que cuenta con Priority bug fixes, Priority email support
+    Se utiizo una implementación propia la cual se puede extraer en un nuget propio con una registry propia.
+	
+c - Modelado del solape y estrategia de concurrencia.
+
+	`ConfirmBookingHandler` llama a `LockResourceAsync`, que ejecuta `pg_advisory_xact_lock(hashtext(resource_id))` dentro de la transacción abierta por `TransactionBehavior`.
+	Las confirmaciones del mismo recurso se serializan hasta el commit; la segunda ve la primera ya confirmada (READ COMMITTED reevalúa la consulta tras obtener el bloqueo) y recibe 409. 
+
+d - Outbox, broker e idempotencia del consumidor.
+	Se utilizo una backgroundservice para manejar el Outbox Pattern y la ejecución de los events libreia utilizada MassTransit.RabbitMQ y RabbitMQ.Client para los configuraciones iniciales
+
+	
+## Sección final “Qué haría con más tiempoˮ y declaración de uso de herramientas de IA.
+
+Utilice Github Copilot con el modelo Claude Sonnet 5.5
+La utilise para la imlemnetacion propia del mediator, consulta de ef, y los proyectos de test
+
+“Qué haría con más tiempoˮ
+convertiria la implementación propia del mediator en un nuget.
+mejoraria la descripción de los tag de la telemetria.
+Implementaria (KV,secretos) de los appsettings.
+Implementacion del sonarcloud (analisis estatico) y dependency-check.
+ 
