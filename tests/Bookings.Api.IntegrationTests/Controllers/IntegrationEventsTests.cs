@@ -145,7 +145,7 @@ public sealed class IntegrationEventsTests
             var rabbitFactory = new ConnectionFactory { Uri = new Uri(rabbit.GetConnectionString()) };
             await using var rabbitConnection = await rabbitFactory.CreateConnectionAsync();
             await using var channel = await rabbitConnection.CreateChannelAsync();
-            var errorQueue = $"{BookingMessagingTopology.NotificationsQueue}_error";
+            var errorQueue = BookingMessagingTopology.Dlq;
             await channel.QueueDeclareAsync(errorQueue, durable: true, exclusive: false, autoDelete: false);
             var invalid = original with { EventId = Guid.NewGuid(), CorrelationId = null! };
             await publisher.Publish(invalid, context => context.SetRoutingKey(BookingMessagingTopology.ConfirmedRoutingKey));

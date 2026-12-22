@@ -38,10 +38,10 @@ public static class DependencyInjection
 
             });
 
-            rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ConfirmedExchange));
-            rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.CancelledExchange));
-            rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "direct");
-            rabbit.Publish<BookingCancelledV1>(x => x.ExchangeType = "direct");
+            rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+            rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+            rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "topic");
+            rabbit.Publish<BookingCancelledV1>(x => x.ExchangeType = "topic");
         }));
         services.AddHostedService<OutboxPublisher>();
 

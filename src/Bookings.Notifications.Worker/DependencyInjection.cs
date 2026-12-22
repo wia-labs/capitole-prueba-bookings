@@ -1,5 +1,6 @@
 using Bookings.Contracts;
 using MassTransit;
+using MassTransit.RabbitMqTransport.Topology;
 using Npgsql;
 
 namespace Bookings.Notifications.Worker;
@@ -24,21 +25,27 @@ public static class DependencyInjection
                     cfg.Username(configuration["RabbitMQ:Username"] ?? "bookings");
                     cfg.Password(configuration["RabbitMQ:Password"] ?? "788e028c684c91dd217251e755cc969cac24f975cb71a255");
                 });
-                rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ConfirmedExchange));
-                rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.CancelledExchange));
-                rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "direct");
-                rabbit.Publish<BookingCancelledV1>(x => x.ExchangeType = "direct");
+                rabbit.SendTopology.ErrorQueueNameFormatter = new DlqNameFormatter();
+                // La DLQ no hereda los argumentos de dead-letter de la cola principal: debe coincidir con la declarada en RabbitTopology.
+                rabbit.SendTopology.ConfigureErrorSettings = settings => ((RabbitMqErrorSettings)settings).QueueArguments.Clear();
+                rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+                rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+                rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "topic");
+                rabbit.Publish<BookingCancelledV1>(x => x.ExchangeType = "topic");
                 rabbit.ReceiveEndpoint(BookingMessagingTopology.NotificationsQueue, endpoint =>
                 {
                     endpoint.ConfigureConsumeTopology = false;
-                    endpoint.Bind(BookingMessagingTopology.ConfirmedExchange, binding =>
+                    // Debe coincidir con la cola declarada por RabbitTopology; si no, RabbitMQ rechaza la declaración (PRECONDITION_FAILED).
+                    endpoint.SetQueueArgument("x-dead-letter-exchange", BookingMessagingTopology.ExchangeDlx);
+                    endpoint.SetQueueArgument("x-dead-letter-routing-key", BookingMessagingTopology.FailedRoutingKey);
+                    endpoint.Bind(BookingMessagingTopology.ExchangeEvent, binding =>
                     {
-                        binding.ExchangeType = "direct";
+                        binding.ExchangeType = "topic";
                         binding.RoutingKey = BookingMessagingTopology.ConfirmedRoutingKey;
                     });
-                    endpoint.Bind(BookingMessagingTopology.CancelledExchange, binding =>
+                    endpoint.Bind(BookingMessagingTopology.ExchangeEvent, binding =>
                     {
-                        binding.ExchangeType = "direct";
+                        binding.ExchangeType = "topic";
                         binding.RoutingKey = BookingMessagingTopology.CancelledRoutingKey;
                     });
                     endpoint.ConfigureConsumer<BookingConfirmedConsumer>(context);
@@ -47,5 +54,11 @@ public static class DependencyInjection
             });
         });
         return services;
+    }
+
+    // Los mensajes que agotan los reintentos se mueven a la DLQ declarada en la topología, en lugar de <cola>_error.
+    private sealed class DlqNameFormatter : IErrorQueueNameFormatter
+    {
+        public string FormatErrorQueueName(string queueName) => BookingMessagingTopology.Dlq;
     }
 }
