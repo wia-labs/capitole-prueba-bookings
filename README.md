@@ -2,15 +2,18 @@
 
 Microservicio de reservas con PostgreSQL y RabbitMQ. La solución actual utiliza .NET 10; el frontend aún no está implementado.
 
-## Arranque local
+## Arranque con Docker Compose
 
-1. Instalar Docker y el SDK de .NET 10. Copiar `.env.example` a `.env` en la raíz y sustituir las contraseñas de ejemplo. No guardar credenciales reales en Git.
-2. Desde la raíz ejecutar `docker compose up -d postgres rabbitmq`.
-3. Configurar en el entorno de la API `ConnectionStrings__Bookings` con la conexión a PostgreSQL y `RabbitMQ__Host` con la URI AMQP de RabbitMQ. El usuario y las contraseñas deben coincidir con `docker-compose.yml` y `.env`; el puerto local AMQP es 5672. En desarrollo `Database:MigrateOnStartup` aplica las migraciones; en otros entornos hay que aplicarlas antes de arrancar la API.
-4. Ejecutar `dotnet run --project src\Bookings.Api`.
-5. En otra terminal, configurar `ConnectionStrings__Notifications` con una conexión a PostgreSQL y `RabbitMQ__Host` con la misma URI AMQP, y ejecutar `dotnet run --project src\Bookings.Notifications.Worker`. El worker crea su propio esquema `notifications` y necesita permisos de creación de esquema y tabla al arrancar. Se puede utilizar la misma base de datos con una conexión independiente.
+1. Instalar Docker Desktop. Copiar `.env.example` a `.env` en la raíz y sustituir las contraseñas de ejemplo por valores locales; para PostgreSQL se permiten letras y números. No guardar credenciales reales en Git.
+2. Desde la raíz ejecutar `docker compose up --build -d`. Compose construye y arranca la API, el Worker, PostgreSQL, RabbitMQ y los servicios de observabilidad. La API aplica las migraciones al iniciar; el Worker prepara su esquema `notifications`.
+3. Abrir Swagger en `http://localhost:8080/swagger` o el health check en `http://localhost:8080/health`. 
+   RabbitMQ management: `http://localhost:15672`; 
+   pgAdmin: `http://localhost:5050`; 
+   Seq: `http://localhost:5341`; (Aplicación de logging) 
+   Zipkin: `http://localhost:9411`.(Aplicación de Tracing)
+   
 
-En PowerShell las variables se establecen con `$env:ConnectionStrings__Bookings = '<cadena de conexión>'` y `$env:RabbitMQ__Host = '<URI AMQP>'`; configurar también `ConnectionStrings__Notifications` para el worker. No incluir estas credenciales en el repositorio. La consola de RabbitMQ está en `http://localhost:15672`.
+Consultar estado con `docker compose ps` y logs con `docker compose logs -f api worker`. Para detener los servicios sin borrar datos: `docker compose down`. Los datos persisten en volúmenes; `docker compose down -v` también los elimina.
 
 ## Eventos de integración
 
