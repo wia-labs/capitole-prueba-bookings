@@ -20,7 +20,7 @@ public class CancelBookingTests(ApiFixture fixture)
             end = start.AddHours(1),
         });
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<Guid>();
+        return response.BookingIdFromLocation();
     }
 
     private Task<HttpResponseMessage> CancelAsync(Guid id, object? body = null) =>
@@ -46,8 +46,7 @@ public class CancelBookingTests(ApiFixture fixture)
         var response = await CancelAsync(id, new { reason = "Cambio de planes" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("Cancelled", body.RootElement.GetProperty("status").GetString());
+        Assert.Empty(await response.Content.ReadAsStringAsync());
         Assert.Equal("Cancelled", await StatusOfAsync(id));
     }
 

@@ -41,7 +41,10 @@ public sealed class Booking : Entity
 
 
 
-    public static Booking Create(ResourceId resourceId, Customer customer, DateRange period, DateTimeOffset fechaCreacion)
+    public static Booking Create(ResourceId resourceId, Customer customer, DateRange period, DateTimeOffset fechaCreacion) =>
+        Create(BookingId.New(), resourceId, customer, period, fechaCreacion);
+
+    public static Booking Create(BookingId id, ResourceId resourceId, Customer customer, DateRange period, DateTimeOffset fechaCreacion)
     {
 
         if (period.Start <= fechaCreacion)
@@ -49,7 +52,7 @@ public sealed class Booking : Entity
             throw new DomainException("booking.start_in_past", "El inicio de la reserva debe estar en el futuro.", field: "start");
         }
 
-        var booking = new Booking(BookingId.New(), resourceId, customer, period, fechaCreacion);
+        var booking = new Booking(id, resourceId, customer, period, fechaCreacion);
         booking.RaiseDomainEvent(new BookingCreated(booking.Id, resourceId, fechaCreacion));
         return booking;
     }

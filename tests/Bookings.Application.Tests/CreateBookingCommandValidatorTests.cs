@@ -9,7 +9,7 @@ public class CreateBookingCommandValidatorTests
     private readonly CreateBookingCommandValidator _validator = new(new FakeClock(Now));
 
     private static CreateBookingCommand Valid() =>
-        new("Room-A", "Ana", "ana@example.com", Now.AddHours(2), Now.AddHours(3));
+        new(Guid.NewGuid(), "Room-A", "Ana", "ana@example.com", Now.AddHours(2), Now.AddHours(3));
 
     [Fact]
     public void ComandoValido_NoTieneErrores()

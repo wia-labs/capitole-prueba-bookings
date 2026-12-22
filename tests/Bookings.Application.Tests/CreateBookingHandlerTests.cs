@@ -15,13 +15,13 @@ public class CreateBookingHandlerTests
     [Fact]
     public async Task Handle_ConDatosValidos_GuardaReservaPendiente()
     {
-        var command = new CreateBookingCommand("Room-A", "Ana", "ana@example.com", Now.AddHours(2), Now.AddHours(3));
+        var command = new CreateBookingCommand(Guid.NewGuid(), "Room-A", "Ana", "ana@example.com", Now.AddHours(2), Now.AddHours(3));
 
         var result = await Handler().Handle(command, CancellationToken.None);
 
         var saved = Assert.Single(_repository.Added);
         Assert.True(result.IsSuccess);
-        Assert.Equal(saved.Id.Value, result.Value);
+        Assert.Equal(command.Id, saved.Id.Value);
         Assert.Equal(BookingStatus.Pending, saved.Status);
         Assert.Equal(new ResourceId("Room-A"), saved.ResourceId);
         Assert.Equal(new Customer("Ana", new Email("ana@example.com")), saved.Customer);
@@ -30,7 +30,7 @@ public class CreateBookingHandlerTests
     [Fact]
     public async Task Handle_ConInicioEnElPasado_LanzaErrorDeDominioYNoGuarda()
     {
-        var command = new CreateBookingCommand("Room-A", "Ana", "ana@example.com", Now.AddHours(-1), Now.AddHours(1));
+        var command = new CreateBookingCommand(Guid.NewGuid(), "Room-A", "Ana", "ana@example.com", Now.AddHours(-1), Now.AddHours(1));
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => Handler().Handle(command, CancellationToken.None));
 

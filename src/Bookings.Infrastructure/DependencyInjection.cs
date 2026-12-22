@@ -1,7 +1,10 @@
 using Bookings.Application.Abstractions;
 using Bookings.Application.Abstractions.Clock;
+using Bookings.Contracts;
 using Bookings.Infrastructure.Clock;
+using Bookings.Infrastructure.Messaging;
 using Bookings.Infrastructure.Persistence;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,8 +25,29 @@ public static class DependencyInjection
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IBookingReadStore, BookingReadStore>();
         services.AddScoped<IDateTimeOffsetProvider, DateTimeOffsetProvider>();
+        services.AddScoped<IIntegrationEventSink, IntegrationEventSink>();
+        services.AddSingleton<RabbitTopology>();
+        services.AddMassTransit(bus => bus.UsingRabbitMq((context, rabbit) =>
+        {
 
-        services.AddHealthChecks().AddDbContextCheck<BookingsDbContext>("database");
+            rabbit.Host(new Uri(configuration["RabbitMQ:Host"] ?? "amqp://localhost:5672/"), cfg =>
+            {
+                cfg.Password(configuration["RabbitMQ:Password"] ?? "guest");
+                cfg.Username(configuration["RabbitMQ:Username"] ?? "bookings");
+
+
+            });
+
+            rabbit.Message<BookingConfirmedV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+            rabbit.Message<BookingCancelledV1>(x => x.SetEntityName(BookingMessagingTopology.ExchangeEvent));
+            rabbit.Publish<BookingConfirmedV1>(x => x.ExchangeType = "topic");
+            rabbit.Publish<BookingCancelledV1>(x => x.ExchangeType = "topic");
+        }));
+        services.AddHostedService<OutboxPublisher>();
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<BookingsDbContext>("database")
+            .AddCheck<RabbitHealthCheck>("rabbitmq", timeout: TimeSpan.FromSeconds(5));
 
         return services;
     }

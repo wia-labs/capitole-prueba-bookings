@@ -20,12 +20,14 @@ public sealed class BookingsController(ISender sender) : ControllerBase
 {
     /// <summary>Crea una reserva en estado Pending.</summary>
     [HttpPost]
-    [ProducesResponseType<BookingDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Create(CreateBookingRequest request, CancellationToken cancellationToken)
     {
+        var id = Guid.NewGuid();
         var resultado = await sender.Send(
             new CreateBookingCommand(
+                id,
                 request.ResourceId ?? string.Empty,
                 request.Customer?.Name ?? string.Empty,
                 request.Customer?.Email ?? string.Empty,
@@ -37,7 +39,7 @@ public sealed class BookingsController(ISender sender) : ControllerBase
             return BadRequest(resultado.Error);
         }
 
-        return Created($"/api/bookings/{resultado.Value}", resultado.Value);
+        return Created($"/api/bookings/{id}", null);
     }
 
     /// <summary>Lista reservas con filtros por recurso y rango de fechas, paginación y ordenación en servidor.</summary>
@@ -84,45 +86,41 @@ public sealed class BookingsController(ISender sender) : ControllerBase
     /// <summary>Confirma una reserva pendiente. Falla si se solapa con otra confirmada del mismo recurso.</summary>
     /// <param name="id">Identificador de la reserva.</param>
     [HttpPost("{id:guid}/confirm")]
-    [ProducesResponseType<BookingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
     public async Task<IActionResult> Confirm(Guid id, CancellationToken cancellationToken)
     {
         var resultado = await sender.Send(new ConfirmBookingCommand(id), cancellationToken);
-        return ToActionResult(resultado);
+        return resultado.IsSuccess ? Ok() : ToErrorResult(resultado.Error);
     }
 
     /// <summary>Cancela una reserva pendiente o confirmada, con motivo opcional.</summary>
     /// <param name="id">Identificador de la reserva.</param>
     /// <param name="request">Cuerpo opcional con el motivo.</param>
     [HttpPost("{id:guid}/cancel")]
-    [ProducesResponseType<BookingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
     public async Task<IActionResult> Cancel(Guid id, CancelBookingRequest? request, CancellationToken cancellationToken)
     {
         var resultado = await sender.Send(new CancelBookingCommand(id, request?.Reason), cancellationToken);
-        return ToActionResult(resultado);
+        return resultado.IsSuccess ? Ok() : ToErrorResult(resultado.Error);
     }
 
-    private IActionResult ToActionResult(Result<BookingDto> resultado)
-    {
-        if (resultado.IsSuccess)
-        {
-            return Ok(resultado.Value);
-        }
+    private IActionResult ToActionResult(Result<BookingDto> resultado) =>
+        resultado.IsSuccess ? Ok(resultado.Value) : ToErrorResult(resultado.Error);
 
-        return resultado.Error.Code == BookingErrors.NotFoundCode
+    private IActionResult ToErrorResult(Error error) =>
+        error.Code == BookingErrors.NotFoundCode
             ? NotFound(new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
                 Title = "Reserva no encontrada",
-                Detail = resultado.Error.Name,
-                Extensions = { ["code"] = resultado.Error.Code },
+                Detail = error.Name,
+                Extensions = { ["code"] = error.Code },
             })
-            : BadRequest(resultado.Error);
-    }
+            : BadRequest(error);
 }

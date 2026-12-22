@@ -25,12 +25,13 @@ public class CreateBookingTests(ApiFixture fixture)
         body.RootElement.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("propertyName").GetString()!).ToArray();
 
     [DockerFact]
-    public async Task Post_ConDatosValidos_Devuelve201ConLocationEId()
+    public async Task Post_ConDatosValidos_Devuelve201ConLocationYSinCuerpo()
     {
         var response = await Client().PostAsJsonAsync("/api/bookings", ValidBody());
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var id = await response.Content.ReadFromJsonAsync<Guid>();
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        var id = response.BookingIdFromLocation();
         Assert.NotEqual(Guid.Empty, id);
         Assert.Equal($"/api/bookings/{id}", response.Headers.Location!.OriginalString);
     }
@@ -120,10 +121,26 @@ public class CreateBookingTests(ApiFixture fixture)
     }
 
     [DockerFact]
-    public async Task Health_ConLaBaseDeDatosDisponible_Devuelve200()
+    public async Task Health_ConBaseDeDatosYBrokerDisponibles_Devuelve200()
     {
-        var response = await Client().GetAsync("/health");
+        using var client = Client();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        HttpResponseMessage response;
+        do
+        {
+            response = await client.GetAsync("/health", timeout.Token);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                break;
+            }
+            response.Dispose();
+            await Task.Delay(250, timeout.Token);
+        }
+        while (true);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
     }
 }

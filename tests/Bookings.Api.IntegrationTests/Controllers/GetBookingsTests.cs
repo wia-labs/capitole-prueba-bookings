@@ -23,7 +23,7 @@ public class GetBookingsTests(ApiFixture fixture)
             end = Base.AddHours(endHour),
         });
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<Guid>();
+        return response.BookingIdFromLocation();
     }
 
     private async Task<JsonDocument> GetAsync(string query)

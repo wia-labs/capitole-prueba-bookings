@@ -37,7 +37,6 @@ public class ConfirmBookingHandlerTests
         var result = await Handler().Handle(new ConfirmBookingCommand(booking.Id.Value), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Confirmed", result.Value.Status);
         Assert.Equal(BookingStatus.Confirmed, booking.Status);
         Assert.Equal([booking.ResourceId], _repository.Locked);
     }
@@ -142,7 +141,6 @@ public class CancelBookingHandlerTests
         var result = await Handler().Handle(new CancelBookingCommand(booking.Id.Value, "Sin presupuesto"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Cancelled", result.Value.Status);
         var cancelled = Assert.IsType<BookingCancelled>(booking.GetDomainEvents().Last());
         Assert.Equal("Sin presupuesto", cancelled.Reason);
     }
